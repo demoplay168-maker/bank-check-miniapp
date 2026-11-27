@@ -1,0 +1,1746 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ตรวจสอบบัญชีธนาคาร โดย ก่องจ่อง อิอิ</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    input {
+      -webkit-user-select: text;
+      -moz-user-select: text;
+      -ms-user-select: text;
+      user-select: text;
+    }
+    body {
+      background: radial-gradient(circle at top, #1d2738 0%, #0b0f16 74%);
+      color: var(--tg-theme-text-color, #ffffff);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 22px 18px;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+    }
+    .container { width: 100%; max-width: 430px; }
+
+    /* ป้ายประกาศแนวตั้ง เด้งขึ้นก่อนเริ่มกรอก */
+    .notice-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 14, 0.82);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 120;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .notice-backdrop.show {
+      display: flex;
+      opacity: 1;
+    }
+    .notice-card {
+      position: relative;
+      width: 100%;
+      max-width: 345px;
+      border-radius: 22px;
+      padding: 20px 18px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 14px;
+      background:
+        radial-gradient(circle at 50% 8%, rgba(255, 224, 102, 0.16), transparent 58%),
+        linear-gradient(175deg, rgba(30, 39, 56, 0.99), rgba(12, 17, 27, 0.99));
+      border: 1.5px solid rgba(255, 224, 102, 0.45);
+      box-shadow:
+        0 24px 56px rgba(0, 0, 0, 0.78),
+        0 0 36px rgba(255, 224, 102, 0.18);
+      animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .notice-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    .notice-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(255, 217, 102, 0.15);
+      border: 1px solid rgba(255, 217, 102, 0.42);
+      color: #ffe066;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+    }
+    .notice-close-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.07);
+      color: #f8fafc;
+      font-size: 17px;
+      font-weight: 800;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.16s ease;
+    }
+    .notice-close-btn:hover {
+      background: rgba(239, 68, 68, 0.24);
+      border-color: #f87171;
+      color: #fecaca;
+      transform: scale(1.05);
+    }
+    .notice-close-btn:active { transform: scale(0.95); }
+
+    .notice-body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 8px;
+      padding: 4px 2px;
+    }
+    .notice-line {
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.55;
+      color: #f8fafc;
+      letter-spacing: 0.2px;
+    }
+    .notice-highlight {
+      display: block;
+      font-size: 17px;
+      color: #ffe066;
+      font-weight: 800;
+      line-height: 1.5;
+      text-shadow: 0 0 14px rgba(255, 224, 102, 0.32);
+    }
+
+    .notice-check-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      cursor: pointer;
+      font-size: 14.5px;
+      font-weight: 700;
+      color: #f1f5f9;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .notice-check-row:hover {
+      background: rgba(255, 224, 102, 0.08);
+      border-color: rgba(255, 224, 102, 0.32);
+    }
+    .notice-check-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: #ffd966;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .notice-dismiss-btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 224, 102, 0.42);
+      background: linear-gradient(135deg, #c5b16e 0%, #a89352 100%);
+      color: #ffffff;
+      font-size: 15.5px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(183, 163, 99, 0.28);
+      transition: transform 0.14s ease, filter 0.15s ease;
+    }
+    .notice-dismiss-btn:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+    .notice-dismiss-btn:active { transform: scale(0.98); }
+
+    /* หัวข้อพรีเมียม แสงวิ่งซ้าย-ขวา */
+    .header-wrap {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .header-title {
+      display: inline-block;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      background: linear-gradient(
+        110deg,
+        #b7a363 15%,
+        #fff7d6 35%,
+        #ffffff 50%,
+        #fff7d6 65%,
+        #b7a363 85%
+      );
+      background-size: 220% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: shimmerSweep 3.2s linear infinite;
+      filter: drop-shadow(0 2px 10px rgba(212, 185, 106, 0.25));
+    }
+    .header-sub {
+      display: block;
+      margin-top: 4px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.8px;
+      background: linear-gradient(
+        90deg,
+        #8a99ad 0%,
+        #ffeaa7 50%,
+        #8a99ad 100%
+      );
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: shimmerReverse 3.2s linear infinite;
+    }
+    @keyframes shimmerSweep {
+      0%   { background-position: 200% center; }
+      100% { background-position: -200% center; }
+    }
+    @keyframes shimmerReverse {
+      0%   { background-position: -200% center; }
+      100% { background-position: 200% center; }
+    }
+
+    label {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #e6ecf3;
+    }
+
+    /* Custom Searchable Dropdown + ไอคอนหน้าช่อง */
+    .custom-select { position: relative; margin-bottom: 18px; }
+    .select-box {
+      width: 100%;
+      padding: 4px 14px;
+      border-radius: 14px;
+      background-color: #3d4856;
+      border: 1.5px solid #e6dec8;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.22s ease;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    }
+    .select-box:focus-within,
+    .select-box.active {
+      border-color: #ffd966;
+      box-shadow: 0 0 0 3px rgba(255, 217, 102, 0.2), 0 8px 20px rgba(0, 0, 0, 0.35);
+      transform: translateY(-1px);
+    }
+
+    .leading-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      overflow: hidden;
+      transition: transform 0.2s ease;
+    }
+    .leading-icon.default-bank {
+      background: rgba(255,255,255,0.08);
+      color: #d6dde6;
+    }
+    .leading-icon img { width: 100%; height: 100%; object-fit: cover; }
+
+    .bank-search-input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #ffffff;
+      font-size: 16px;
+      padding: 11px 4px;
+    }
+    .bank-search-input::placeholder { color: #b8c0ca; }
+
+    .caret-btn {
+      background: transparent;
+      border: none;
+      color: #c5cdd6;
+      font-size: 14px;
+      cursor: pointer;
+      padding: 6px;
+      transition: transform 0.25s ease, color 0.2s ease;
+    }
+    .select-box.active .caret-btn {
+      transform: rotate(180deg);
+      color: #ffd966;
+    }
+
+    /* เมนูดรอปดาวน์พร้อมแอนิเมชันและ Custom Scrollbar */
+    .select-options {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      right: 0;
+      background: #1b212b;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      max-height: 285px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      z-index: 60;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.6);
+      opacity: 0;
+      transform: translateY(-8px) scale(0.98);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .select-options.open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .select-options::-webkit-scrollbar { width: 7px; }
+    .select-options::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 10px;
+      margin: 6px 0;
+    }
+    .select-options::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, #64748b, #475569);
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .select-options::-webkit-scrollbar-thumb:hover {
+      background: linear-gradient(180deg, #94a3b8, #64748b);
+    }
+
+    .option-item {
+      position: relative;
+      padding: 10px 14px 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      font-size: 15px;
+      color: #f1f5f9;
+      transform-origin: right center;
+      transition:
+        background 0.18s ease,
+        transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+        box-shadow 0.2s ease;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+    }
+    .option-item::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0;
+      background: linear-gradient(90deg, #ffd966, #1e64f0);
+      transition: width 0.2s ease;
+    }
+    .option-item:last-child { border-bottom: none; }
+
+    .option-item:hover {
+      background: rgba(30, 100, 240, 0.28);
+      transform: translateX(-6px) scaleX(1.02);
+      box-shadow: 6px 0 16px rgba(30, 100, 240, 0.25);
+    }
+    .option-item:hover::before { width: 4px; }
+    .option-item:hover .bank-badge { transform: scale(1.08) translateX(-2px); }
+
+    .option-item.selected {
+      background: #1d63ed;
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .option-item.selected::before {
+      width: 4px;
+      background: #ffffff;
+    }
+    .option-item.selected:hover {
+      background: #1958d4;
+      transform: translateX(-6px) scaleX(1.02);
+    }
+
+    .check-slot {
+      width: 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size: 14px;
+      color: #ffffff;
+      flex-shrink: 0;
+      opacity: 0;
+      transform: scale(0.6);
+      transition: all 0.18s ease;
+    }
+    .option-item.selected .check-slot {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .bank-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size: 10px;
+      color: #fff;
+      flex-shrink: 0;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.14);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .bank-badge img { width: 100%; height: 100%; object-fit: cover; }
+
+    .empty-option {
+      padding: 16px;
+      text-align: center;
+      color: #94a3b8;
+      font-size: 14px;
+    }
+
+    /* ช่องกรอกเลขที่บัญชีพร้อมไอคอนด้านซ้าย และปุ่ม "วาง" เหมือนคีย์บอร์ดด้านขวา */
+    .input-wrap {
+      display: flex;
+      align-items: center;
+      background-color: #3d4856;
+      border: 1.5px solid #e6dec8;
+      border-radius: 14px;
+      padding: 0 8px 0 16px;
+      margin-bottom: 18px;
+      transition: all 0.22s ease;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    }
+    .input-wrap:focus-within {
+      border-color: #ffd966;
+      box-shadow: 0 0 0 3px rgba(255, 217, 102, 0.2), 0 8px 20px rgba(0, 0, 0, 0.35);
+      transform: translateY(-1px);
+    }
+    .input-icon {
+      width: 24px;
+      height: 18px;
+      border: 1.8px solid #c5cdd6;
+      border-radius: 3px;
+      position: relative;
+      margin-right: 14px;
+      flex-shrink: 0;
+    }
+    .input-icon::before {
+      content: "";
+      position: absolute;
+      top: 4px;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: #c5cdd6;
+    }
+    .input-icon::after {
+      content: "";
+      position: absolute;
+      bottom: 3px;
+      right: 3px;
+      width: 5px;
+      height: 2px;
+      background: #c5cdd6;
+    }
+    .input-wrap input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #fff;
+      font-size: 17px;
+      letter-spacing: 0.6px;
+      padding: 15px 6px 15px 0;
+    }
+    .input-wrap input::placeholder { color: #b8c0ca; }
+
+    /* ปุ่ม "วาง" สไตล์ปุ่มคีย์บอร์ด */
+    .btn-key-paste {
+      flex-shrink: 0;
+      padding: 7px 12px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 247, 214, 0.35);
+      border-bottom-width: 3px;
+      background: linear-gradient(180deg, #566375 0%, #374151 100%);
+      color: #fff7d6;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      transition: all 0.12s ease;
+    }
+    .btn-key-paste:hover {
+      background: linear-gradient(180deg, #64748b 0%, #414d5e 100%);
+      border-color: #ffe066;
+      color: #ffffff;
+    }
+    .btn-key-paste:active {
+      transform: translateY(1.5px);
+      border-bottom-width: 1px;
+    }
+
+    /* ปุ่มถัดไปสีทองพร้อมลูกเล่นแสงวิ่ง */
+    .btn-next {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      padding: 15px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, #c5b16e 0%, #a89352 100%);
+      color: #ffffff;
+      font-size: 17px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(183, 163, 99, 0.35);
+      transition: transform 0.15s ease, box-shadow 0.2s ease;
+    }
+    .btn-next::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -120%;
+      width: 60%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent);
+      transform: skewX(-20deg);
+      transition: left 0.55s ease;
+    }
+    .btn-next:hover::after { left: 140%; }
+    .btn-next:active { transform: scale(0.98); }
+    .btn-next:disabled { opacity: 0.65; cursor: not-allowed; }
+
+    /* ปุ่มล้างข้อมูล (บนฟอร์มเริ่มต้น) */
+    .btn-clear {
+      width: 100%;
+      padding: 12px;
+      margin-top: 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: #cbd5e1;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+    .btn-clear:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.28);
+      color: #ffffff;
+    }
+    .btn-clear:active { transform: scale(0.98); }
+
+    /* =========================================================
+       กรอบไฟวิ่งรอบการ์ด (สว่างชัด สวยงาม ทั้ง 2 หน้า)
+       ========================================================= */
+    .fire-frame {
+      position: relative;
+      border-radius: 22px;
+      padding: 2.5px;
+      overflow: hidden;
+      background: rgba(255, 217, 102, 0.18);
+      box-shadow:
+        0 20px 50px rgba(0, 0, 0, 0.72),
+        0 0 36px rgba(255, 223, 110, 0.28),
+        0 0 60px rgba(96, 165, 250, 0.14);
+      animation: popIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .fire-frame::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 260%;
+      height: 260%;
+      transform: translate(-50%, -50%);
+      background: conic-gradient(
+        from 0deg,
+        transparent 0deg,
+        transparent 160deg,
+        rgba(96, 165, 250, 0.55) 195deg,
+        #7dd3fc 230deg,
+        #ffe066 270deg,
+        #fff7cc 308deg,
+        #ffffff 336deg,
+        #fff7cc 352deg,
+        #ffe066 360deg
+      );
+      filter: brightness(1.25) saturate(1.2);
+      animation: borderFireSpin 2.6s linear infinite;
+      z-index: 0;
+    }
+    .fire-frame::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 22px;
+      box-shadow:
+        0 0 22px rgba(255, 224, 102, 0.35),
+        inset 0 0 22px rgba(255, 247, 204, 0.26);
+      pointer-events: none;
+      z-index: 2;
+    }
+    @keyframes borderFireSpin {
+      to { transform: translate(-50%, -50%) rotate(360deg); }
+    }
+
+    /* การ์ดรอตรวจสอบด้านในกรอบไฟวิ่ง */
+    .loading-card {
+      display: none;
+      margin-top: 10px;
+    }
+    .loading-inner {
+      position: relative;
+      z-index: 1;
+      border-radius: 20px;
+      padding: 32px 22px 26px;
+      text-align: center;
+      background:
+        radial-gradient(circle at 50% 22%, rgba(255, 224, 102, 0.18), transparent 62%),
+        linear-gradient(160deg, rgba(24, 32, 46, 0.98), rgba(12, 16, 24, 0.99));
+    }
+
+    .radar-wrap {
+      position: relative;
+      width: 96px;
+      height: 96px;
+      margin: 0 auto 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .radar-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 224, 102, 0.62);
+      animation: pulseRing 2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+    .radar-ring:nth-child(2) {
+      animation-delay: 0.75s;
+      border-color: rgba(125, 211, 252, 0.55);
+    }
+    @keyframes pulseRing {
+      0%   { transform: scale(0.76); opacity: 0.95; }
+      100% { transform: scale(1.48); opacity: 0; }
+    }
+    .radar-spinner {
+      position: absolute;
+      inset: 4px;
+      border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, 0.08);
+      border-top-color: #ffe066;
+      border-right-color: #ffffff;
+      animation: spinSlow 1.05s linear infinite;
+      box-shadow: 0 0 20px rgba(255, 224, 102, 0.36);
+    }
+    .radar-spinner-inner {
+      position: absolute;
+      inset: 14px;
+      border-radius: 50%;
+      border: 2.5px dashed rgba(125, 211, 252, 0.72);
+      animation: spinReverse 1.6s linear infinite;
+    }
+    .radar-core {
+      position: relative;
+      z-index: 2;
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 30% 30%, #ffffff 0%, #ffe066 55%, #c59b27 100%);
+      box-shadow: 0 0 26px rgba(255, 224, 102, 0.85);
+      overflow: hidden;
+      animation: corePulse 1.35s ease-in-out infinite alternate;
+    }
+    .radar-core.has-bank {
+      background: #18202c;
+      border: 1.5px solid rgba(255, 224, 102, 0.8);
+    }
+    .radar-core img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    @keyframes corePulse {
+      from { transform: scale(0.95); }
+      to   { transform: scale(1.06); }
+    }
+    @keyframes spinSlow {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes spinReverse {
+      to { transform: rotate(-360deg); }
+    }
+
+    .loading-title {
+      display: inline-block;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      background: linear-gradient(
+        110deg,
+        #d4be72 15%,
+        #fff7cc 45%,
+        #ffffff 55%,
+        #fff7cc 70%,
+        #d4be72 90%
+      );
+      background-size: 220% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: shimmerSweep 2.6s linear infinite;
+      margin-bottom: 14px;
+    }
+
+    .progress-track {
+      position: relative;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      margin: 0 auto 14px;
+      max-width: 240px;
+    }
+    .progress-fill {
+      position: absolute;
+      top: 0;
+      left: -45%;
+      width: 45%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #d4be72, #ffffff, #7dd3fc);
+      animation: progressSlide 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+    @keyframes progressSlide {
+      0%   { left: -45%; width: 40%; }
+      50%  { left: 35%;  width: 55%; }
+      100% { left: 105%; width: 40%; }
+    }
+
+    .dots-anim span {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin: 0 3px;
+      border-radius: 50%;
+      background: #ffe066;
+      box-shadow: 0 0 10px rgba(255, 224, 102, 0.85);
+      animation: bounceDot 1.1s infinite ease-in-out;
+    }
+    .dots-anim span:nth-child(2) {
+      animation-delay: 0.18s;
+      background: #ffffff;
+    }
+    .dots-anim span:nth-child(3) {
+      animation-delay: 0.36s;
+      background: #7dd3fc;
+      box-shadow: 0 0 10px rgba(125, 211, 252, 0.85);
+    }
+    @keyframes bounceDot {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.45; }
+      40%           { transform: translateY(-7px); opacity: 1; }
+    }
+
+    .btn-exit-loading {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 224, 102, 0.42);
+      background: linear-gradient(135deg, rgba(212, 185, 106, 0.24), rgba(71, 85, 105, 0.36));
+      color: #fff7d6;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      margin-top: 18px;
+      transition: all 0.18s ease;
+    }
+    .btn-exit-loading:hover {
+      background: linear-gradient(135deg, rgba(212, 185, 106, 0.38), rgba(100, 116, 139, 0.45));
+      border-color: #ffe066;
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+    .btn-exit-loading:active { transform: scale(0.98); }
+
+    /* =========================================================
+       กล่องแสดงผลลัพธ์พรีเมียม + ปุ่มคัดลอกต่อท้ายแต่ละบรรทัด
+       ========================================================= */
+    .result-card {
+      display: none;
+      margin-top: 12px;
+    }
+    .result-inner {
+      position: relative;
+      z-index: 1;
+      border-radius: 20px;
+      padding: 18px 16px 16px;
+      color: #f8fafc;
+      background:
+        radial-gradient(circle at 88% 10%, rgba(255, 224, 102, 0.16), transparent 52%),
+        linear-gradient(155deg, rgba(28, 36, 51, 0.99), rgba(14, 19, 29, 0.99));
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .result-status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding-bottom: 11px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .result-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(74, 222, 128, 0.36);
+      color: #86efac;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+    .result-tag {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #fff7cc;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      text-shadow:
+        0 0 8px rgba(255, 224, 102, 0.85),
+        0 0 18px rgba(255, 210, 63, 0.65),
+        0 0 28px rgba(255, 247, 204, 0.45);
+      animation: accountNameGlow 2.2s ease-in-out infinite alternate;
+    }
+    @keyframes accountNameGlow {
+      from {
+        color: #ffe98a;
+        text-shadow:
+          0 0 7px rgba(255, 224, 102, 0.75),
+          0 0 15px rgba(255, 210, 63, 0.5);
+      }
+      to {
+        color: #ffffff;
+        text-shadow:
+          0 0 10px rgba(255, 247, 204, 0.95),
+          0 0 22px rgba(255, 224, 102, 0.85),
+          0 0 34px rgba(255, 204, 51, 0.55);
+      }
+    }
+
+    .result-body {
+      display: flex;
+      align-items: flex-start;
+      gap: 13px;
+    }
+    .result-badge {
+      width: 54px;
+      height: 54px;
+      border-radius: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 12px;
+      color: #fff;
+      flex-shrink: 0;
+      overflow: hidden;
+      margin-top: 2px;
+      border: 1.5px solid rgba(255, 247, 214, 0.35);
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.42);
+    }
+    .result-badge img { width: 100%; height: 100%; object-fit: cover; }
+
+    .result-lines {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .bank-heading {
+      font-weight: 800;
+      font-size: 18px;
+      color: #fff7d6;
+      letter-spacing: 0.2px;
+      line-height: 1.25;
+    }
+
+    /* แถวข้อมูลที่มีปุ่มคัดลอกต่อท้ายบรรทัด */
+    .info-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: border-color 0.18s ease, background 0.18s ease;
+    }
+    .info-row:hover {
+      background: rgba(255, 255, 255, 0.07);
+      border-color: rgba(255, 224, 102, 0.32);
+    }
+    .info-text {
+      flex: 1;
+      min-width: 0;
+      word-break: break-word;
+      line-height: 1.3;
+    }
+    .name-text {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+    .acc-text {
+      font-size: 14px;
+      font-weight: 700;
+      color: #93c5fd;
+      letter-spacing: 0.7px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-inline-copy {
+      flex-shrink: 0;
+      padding: 6px 11px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 224, 102, 0.38);
+      background: rgba(255, 224, 102, 0.14);
+      color: #fff7cc;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+      transition: all 0.16s ease;
+    }
+    .btn-inline-copy:hover {
+      background: rgba(255, 224, 102, 0.25);
+      border-color: #ffe066;
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+    .btn-inline-copy:active { transform: scale(0.96); }
+    .btn-inline-copy.copied {
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      border-color: #4ade80;
+      color: #ffffff;
+    }
+
+    .error-box {
+      display: none;
+      background: rgba(255, 82, 82, 0.16);
+      border: 1px solid #ff5252;
+      color: #ff7b7b;
+      padding: 12px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+      font-size: 14px;
+      text-align: center;
+      animation: shake 0.3s ease;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+
+    .btn-reset {
+      width: 100%;
+      padding: 13px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 224, 102, 0.42);
+      background: linear-gradient(135deg, rgba(212, 185, 106, 0.24), rgba(71, 85, 105, 0.36));
+      color: #fff7d6;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      margin-top: 14px;
+      transition: all 0.18s ease;
+    }
+    .btn-reset:hover {
+      background: linear-gradient(135deg, rgba(212, 185, 106, 0.38), rgba(100, 116, 139, 0.45));
+      border-color: #ffe066;
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+    .btn-reset:active { transform: scale(0.98); }
+  </style>
+</head>
+<body onselectstart="return false;" ondragstart="return false;" oncontextmenu="return false;">
+  <!-- ป้ายประกาศแนวตั้ง เด้งขึ้นก่อนเริ่มกรอก -->
+  <div class="notice-backdrop" id="noticeModal">
+    <div class="notice-card" onclick="event.stopPropagation()">
+      <div class="notice-top">
+        <span class="notice-badge">ประกาศแจ้งเตือน</span>
+        <button type="button" class="notice-close-btn" onclick="dismissNoticeModal()" aria-label="ปิดประกาศ">✕</button>
+      </div>
+
+      <div class="notice-body">
+        <div class="notice-line">การตรวจสอบบัญชีนี้ มีการผิดพลาดเกิดขึ้น</div>
+        <div class="notice-highlight">ควรตรวจสอบสัก 2 ครั้ง</div>
+        <div class="notice-line">เพื่อความแม่นยำ กับระบบของก่องจ่อง</div>
+      </div>
+
+      <label class="notice-check-row" for="hideNotice30Checkbox">
+        <input type="checkbox" id="hideNotice30Checkbox">
+        <span>ไม่แสดง 30 นาที</span>
+      </label>
+
+      <button type="button" class="notice-dismiss-btn" onclick="dismissNoticeModal()">ปิด</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="header-wrap">
+      <div class="header-title">ตรวจสอบบัญชีธนาคาร</div>
+      <span class="header-sub">โดย ก่องจ่อง อิอิ</span>
+    </div>
+
+    <div id="errorBox" class="error-box"></div>
+
+    <div id="form-area">
+      <label>ธนาคาร</label>
+      <div class="custom-select" id="bankDropdownWrap">
+        <div class="select-box" id="selectBox">
+          <div class="leading-icon default-bank" id="leadingBankIcon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2L2 7v2h20V7L12 2zm-7 9v7h2v-7H5zm6 0v7h2v-7h-2zm6 0v7h2v-7h-2zM2 20v2h20v-2H2z"/>
+            </svg>
+          </div>
+          <input
+            type="text"
+            class="bank-search-input"
+            id="bankSearchInput"
+            name="bank_selector_nofill"
+            placeholder="กรุณาเลือกธนาคาร"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            data-form-type="other"
+            data-lpignore="true"
+            onclick="handleInputClick()"
+            onfocus="openAllBanksDropdown()"
+            oninput="filterBanks(this.value)"
+          >
+          <button type="button" class="caret-btn" onclick="toggleDropdown(event)" aria-label="เปิดรายการธนาคาร">▾</button>
+        </div>
+
+        <div class="select-options" id="optionsList"></div>
+      </div>
+
+      <label>เลขที่บัญชี</label>
+      <div class="input-wrap">
+        <span class="input-icon"></span>
+        <input
+          type="text"
+          inputmode="numeric"
+          id="accountNumber"
+          name="acc_lookup_nofill"
+          placeholder="เลขที่บัญชี"
+          maxlength="15"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          spellcheck="false"
+          data-form-type="other"
+          data-lpignore="true"
+          oninput="onAccountInput(this)"
+        >
+        <button type="button" class="btn-key-paste" id="pasteKeyBtn" onclick="pasteAccountNow()">วาง</button>
+      </div>
+
+      <button class="btn-next" id="nextBtn" onclick="submitCheck()">&gt; ถัดไป</button>
+      <button type="button" class="btn-clear" onclick="clearAndReloadAll()">ล้างข้อมูล</button>
+    </div>
+
+    <!-- การ์ดรอตรวจสอบ + ไฟวิ่งรอบกรอบ -->
+    <div id="loadingBox" class="loading-card fire-frame">
+      <div class="loading-inner">
+        <div class="radar-wrap">
+          <div class="radar-ring"></div>
+          <div class="radar-ring"></div>
+          <div class="radar-spinner"></div>
+          <div class="radar-spinner-inner"></div>
+          <div class="radar-core" id="loadingCore"></div>
+        </div>
+        <div class="loading-title">กำลังรอตรวจสอบ...</div>
+        <div class="progress-track">
+          <div class="progress-fill"></div>
+        </div>
+        <div class="dots-anim">
+          <span></span><span></span><span></span>
+        </div>
+        <button type="button" class="btn-exit-loading" onclick="exitFromLoading()">ออก</button>
+      </div>
+    </div>
+
+    <!-- กล่องแสดงผลลัพธ์ + ไฟวิ่งรอบกรอบ + ปุ่มคัดลอกต่อท้ายแต่ละบรรทัด -->
+    <div id="resultBox" class="result-card fire-frame">
+      <div class="result-inner">
+        <div class="result-status-bar">
+          <span class="result-pill">✓ ตรวจสอบบัญชีสำเร็จ</span>
+          <span class="result-tag">ACCOUNT NAME</span>
+        </div>
+
+        <div class="result-body">
+          <div class="result-badge" id="resIcon"></div>
+          <div class="result-lines">
+            <div class="bank-heading" id="resBank"></div>
+
+            <div class="info-row">
+              <div class="info-text name-text" id="resName"></div>
+              <button type="button" class="btn-inline-copy" id="copyNameBtn" onclick="copyAccountName()">
+                คัดลอกชื่อ
+              </button>
+            </div>
+
+            <div class="info-row">
+              <div class="info-text acc-text" id="resAcc"></div>
+              <button type="button" class="btn-inline-copy" id="copyAccBtn" onclick="copyAccountDigits()">
+                คัดลอกเลขบัญชี
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="btn-reset" onclick="checkAnotherAccount()">ตรวจสอบบัญชีอื่น</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    const NOTICE_HIDE_UNTIL_KEY = 'kongjong_notice_hide_until_30m';
+    const THIRTY_MINUTES_MS = 30 * 60 * 1000;
+
+    function initNoticeModal() {
+      const modal = document.getElementById('noticeModal');
+      if (!modal) return;
+      let hideUntil = 0;
+      try {
+        hideUntil = Number(localStorage.getItem(NOTICE_HIDE_UNTIL_KEY) || 0);
+      } catch (_) {}
+
+      if (Date.now() < hideUntil) {
+        modal.classList.remove('show');
+        modal.style.display = 'none';
+      } else {
+        modal.style.display = 'flex';
+        requestAnimationFrame(() => {
+          modal.classList.add('show');
+        });
+      }
+    }
+
+    function dismissNoticeModal() {
+      const modal = document.getElementById('noticeModal');
+      const checkbox = document.getElementById('hideNotice30Checkbox');
+
+      if (checkbox && checkbox.checked) {
+        try {
+          localStorage.setItem(NOTICE_HIDE_UNTIL_KEY, String(Date.now() + THIRTY_MINUTES_MS));
+        } catch (_) {}
+      }
+
+      if (modal) {
+        modal.classList.remove('show');
+        setTimeout(() => {
+          modal.style.display = 'none';
+        }, 180);
+      }
+
+      if (tg?.HapticFeedback) {
+        tg.HapticFeedback.impactOccurred('light');
+      }
+    }
+
+    const ORIGIN_PREFIX = (window.location.port === '3000')
+      ? ''
+      : 'http://localhost:3000';
+
+    const API_URL = `${ORIGIN_PREFIX}/api/check-account`;
+    const CLOSE_SESSION_URL = `${ORIGIN_PREFIX}/api/close-session`;
+
+    const BANKS = [
+      { id: 'KBANK', label: 'กสิกรไทย', code: 'KBANK', color: '#138f2d', icon: 'icons/kbank.png' },
+      { id: 'SCB',   label: 'ไทยพาณิชย์', code: 'SCB',   color: '#4e2a84', icon: 'icons/scb.png' },
+      { id: 'KTB',   label: 'กรุงไทย', code: 'KTB',     color: '#1ba5e1', icon: 'icons/ktb.png' },
+      { id: 'BBL',   label: 'กรุงเทพ', code: 'BBL',     color: '#1e4598', icon: 'icons/bbl.png' },
+      { id: 'BAY',   label: 'กรุงศรีอยุธยา', code: 'BAY', color: '#fec43b', darkText: true, icon: 'icons/bay.png' },
+      { id: 'TTB',   label: 'ทีเอ็มบีธนชาต', code: 'ttb', color: '#ffffff', darkText: true, icon: 'icons/ttb.png' },
+      { id: 'GSB',   label: 'ออมสิน', code: 'GSB',     color: '#eb198d', icon: 'icons/gsb.png' },
+      { id: 'BAAC',  label: 'ธกส.', code: 'BAAC',     color: '#4b9b1e', icon: 'icons/baac.png' },
+      { id: 'GHB',   label: 'ธอส.', code: 'GHB',      color: '#179bd7', icon: 'icons/ghb.png' },
+      { id: 'CIMB',  label: 'ซีไอเอ็มบีไทย', code: 'CIMB', color: '#ffffff', darkText: true, icon: 'icons/cimb.png' },
+      { id: 'UOB',   label: 'UOB', code: 'UOB',       color: '#ffffff', darkText: true, icon: 'icons/uob.png' },
+      { id: 'ISBT',  label: 'อิสลาม', code: 'IBANK',  color: '#14532d', icon: 'icons/ibank.png' },
+      { id: 'SCBT',  label: 'สแตนดาร์ด ชาร์เตอร์ด', code: 'SCBT', color: '#0072ce', icon: 'icons/scbt.png' },
+      { id: 'LHFG',  label: 'แลนด์ แอนด์ เฮ้าส์', code: 'LH', color: '#6d6e71', icon: 'icons/lh.png' },
+      { id: 'TISCO', label: 'ทิสโก้', code: 'TISCO',   color: '#124698', icon: 'icons/tisco.png' },
+      { id: 'KKP',   label: 'เกียรตินาคิน', code: 'KKP',  color: '#1c9ad6', icon: 'icons/kkp.png' },
+      { id: 'CITI',  label: 'ซิตี้แบงก์', code: 'citi', color: '#056dae', icon: 'icons/citi.png' },
+      { id: 'HSBC',  label: 'HSBC', code: 'HSBC',     color: '#ffffff', darkText: true, icon: 'icons/hsbc.png' },
+      { id: 'TCRB',  label: 'ไทยเครดิต', code: 'TCRB', color: '#1b3d8d', icon: 'icons/tcrb.png' },
+      { id: 'ICBC',  label: 'ไอซีบีซี', code: 'ICBC',  color: '#ffffff', darkText: true, icon: 'icons/icbc.png' }
+    ];
+
+    const DEFAULT_BANK_SVG = `
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M12 2L2 7v2h20V7L12 2zm-7 9v7h2v-7H5zm6 0v7h2v-7h-2zm6 0v7h2v-7h-2zM2 20v2h20v-2H2z"/>
+      </svg>
+    `;
+
+    let selectedBank = null;
+    let latestAccountName = '';
+    let latestAccountDigits = '';
+
+    function syncLoadingCore(bank) {
+      const coreEl = document.getElementById('loadingCore');
+      if (!coreEl) return;
+      if (bank && bank.icon) {
+        coreEl.classList.add('has-bank');
+        coreEl.innerHTML = `<img src="${bank.icon}" alt="${bank.label}" onerror="this.parentElement.classList.remove('has-bank'); this.parentElement.innerHTML='';">`;
+      } else {
+        coreEl.classList.remove('has-bank');
+        coreEl.innerHTML = '';
+      }
+    }
+
+    function formatAccountDash(rawValue) {
+      const digits = String(rawValue || '').replace(/\D/g, '').slice(0, 12);
+      if (digits.length <= 3) return digits;
+      if (digits.length <= 9) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+      return `${digits.slice(0, 3)}-${digits.slice(3, 9)}-${digits.slice(9)}`;
+    }
+
+    function onAccountInput(inputEl) {
+      inputEl.value = formatAccountDash(inputEl.value);
+    }
+
+    async function pasteAccountNow() {
+      const inputEl = document.getElementById('accountNumber');
+      inputEl.focus();
+
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const text = await navigator.clipboard.readText();
+          const digits = String(text || '').replace(/\D/g, '').slice(0, 12);
+          if (digits) {
+            inputEl.value = formatAccountDash(digits);
+            inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+        }
+      } catch (_) {}
+
+      try {
+        document.execCommand('paste');
+        inputEl.value = formatAccountDash(inputEl.value);
+      } catch (_) {}
+
+      if (tg?.HapticFeedback) {
+        tg.HapticFeedback.impactOccurred('light');
+      }
+    }
+
+    function renderIconHtml(bank) {
+      const textColor = bank.darkText ? '#111' : '#fff';
+      const fallbackText = bank.code.replace(/'/g, '');
+      if (bank.icon) {
+        return `<img src="${bank.icon}" alt="${bank.label}" onerror="this.outerHTML='<span style=&quot;color:${textColor}&quot;>${fallbackText}</span>'">`;
+      }
+      return `<span style="color:${textColor}">${fallbackText}</span>`;
+    }
+
+    function renderBankOptions(keyword = '') {
+      const listEl = document.getElementById('optionsList');
+      const q = keyword.trim().toLowerCase();
+
+      const filtered = BANKS.filter(b =>
+        !q ||
+        b.label.toLowerCase().includes(q) ||
+        b.code.toLowerCase().includes(q) ||
+        b.id.toLowerCase().includes(q)
+      );
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="empty-option">ไม่พบธนาคารที่ค้นหา</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(b => {
+        const isSelected = selectedBank && selectedBank.id === b.id;
+        return `
+          <div class="option-item ${isSelected ? 'selected' : ''}" onclick="selectBank('${b.id}')">
+            <span class="check-slot">✓</span>
+            <div class="bank-badge" style="background:${b.color}">${renderIconHtml(b)}</div>
+            <span>${b.label}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function scrollListToTop() {
+      const listEl = document.getElementById('optionsList');
+      listEl.scrollTop = 0;
+      requestAnimationFrame(() => {
+        listEl.scrollTop = 0;
+      });
+    }
+
+    function openAllBanksDropdown() {
+      const listEl = document.getElementById('optionsList');
+      const wasOpen = listEl.classList.contains('open');
+
+      document.getElementById('selectBox').classList.add('active');
+      listEl.classList.add('open');
+      renderBankOptions('');
+
+      if (!wasOpen) {
+        scrollListToTop();
+      }
+    }
+
+    function handleInputClick() {
+      const inputEl = document.getElementById('bankSearchInput');
+      if (selectedBank) {
+        inputEl.select();
+      }
+      openAllBanksDropdown();
+    }
+
+    function closeDropdown() {
+      const listEl = document.getElementById('optionsList');
+      document.getElementById('selectBox').classList.remove('active');
+      listEl.classList.remove('open');
+      listEl.scrollTop = 0;
+
+      const inputEl = document.getElementById('bankSearchInput');
+      if (selectedBank) {
+        inputEl.value = selectedBank.label;
+      }
+    }
+
+    function toggleDropdown(event) {
+      event.stopPropagation();
+      const isOpen = document.getElementById('optionsList').classList.contains('open');
+      if (isOpen) {
+        closeDropdown();
+      } else {
+        document.getElementById('bankSearchInput').focus();
+        openAllBanksDropdown();
+      }
+    }
+
+    function filterBanks(value) {
+      const listEl = document.getElementById('optionsList');
+      document.getElementById('selectBox').classList.add('active');
+      listEl.classList.add('open');
+      renderBankOptions(value);
+      listEl.scrollTop = 0;
+    }
+
+    function resetLeadingIcon() {
+      const iconEl = document.getElementById('leadingBankIcon');
+      iconEl.className = 'leading-icon default-bank';
+      iconEl.style.background = '';
+      iconEl.innerHTML = DEFAULT_BANK_SVG;
+    }
+
+    function selectBank(bankId) {
+      const bank = BANKS.find(b => b.id === bankId);
+      if (!bank) return;
+
+      selectedBank = bank;
+
+      const inputEl = document.getElementById('bankSearchInput');
+      inputEl.value = bank.label;
+
+      const iconEl = document.getElementById('leadingBankIcon');
+      iconEl.className = 'leading-icon bank-badge';
+      iconEl.style.background = bank.color;
+      iconEl.innerHTML = renderIconHtml(bank);
+
+      if (tg?.HapticFeedback) {
+        tg.HapticFeedback.selectionChanged();
+      }
+
+      renderBankOptions('');
+      closeDropdown();
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#bankDropdownWrap')) {
+        closeDropdown();
+      }
+    });
+
+    function resetCopyButtons() {
+      const nameBtn = document.getElementById('copyNameBtn');
+      const accBtn = document.getElementById('copyAccBtn');
+      nameBtn.classList.remove('copied');
+      accBtn.classList.remove('copied');
+      nameBtn.innerText = 'คัดลอกชื่อ';
+      accBtn.innerText = 'คัดลอกเลขบัญชี';
+    }
+
+    async function writeClipboard(text) {
+      const str = String(text || '');
+      if (!str) return false;
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(str);
+          return true;
+        }
+      } catch (_) {}
+
+      const tempInput = document.createElement('textarea');
+      tempInput.value = str;
+      tempInput.setAttribute('readonly', '');
+      tempInput.style.position = 'fixed';
+      tempInput.style.opacity = '0';
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(tempInput);
+      return ok;
+    }
+
+    async function copyAccountName() {
+      if (!latestAccountName) return;
+      const ok = await writeClipboard(latestAccountName);
+      if (ok) {
+        const btn = document.getElementById('copyNameBtn');
+        btn.classList.add('copied');
+        btn.innerText = 'คัดลอกชื่อแล้ว';
+        if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+        setTimeout(() => {
+          btn.classList.remove('copied');
+          btn.innerText = 'คัดลอกชื่อ';
+        }, 1600);
+      }
+    }
+
+    async function copyAccountDigits() {
+      const digitsOnly = String(latestAccountDigits || '').replace(/\D/g, '');
+      if (!digitsOnly) return;
+      const ok = await writeClipboard(digitsOnly);
+      if (ok) {
+        const btn = document.getElementById('copyAccBtn');
+        btn.classList.add('copied');
+        btn.innerText = 'คัดลอกเลขแล้ว';
+        if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+        setTimeout(() => {
+          btn.classList.remove('copied');
+          btn.innerText = 'คัดลอกเลขบัญชี';
+        }, 1600);
+      }
+    }
+
+    function showResultCard(bank, bankName, accountName, accountNumber) {
+      if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+      document.getElementById('loadingBox').style.display = 'none';
+      document.getElementById('form-area').style.display = 'none';
+      resetCopyButtons();
+
+      const cleanName = String(accountName || '').trim();
+      const cleanDigits = String(accountNumber || '').replace(/\D/g, '');
+
+      latestAccountName = cleanName;
+      latestAccountDigits = cleanDigits;
+
+      const resIcon = document.getElementById('resIcon');
+      resIcon.style.background = bank.color;
+      resIcon.innerHTML = renderIconHtml(bank);
+
+      document.getElementById('resBank').innerText = bankName || bank.label;
+      document.getElementById('resName').innerText = cleanName;
+      document.getElementById('resAcc').innerText = formatAccountDash(cleanDigits);
+      document.getElementById('resultBox').style.display = 'block';
+    }
+
+    async function submitCheck() {
+      const formattedAccount = document.getElementById('accountNumber').value.trim();
+      const rawAccount = formattedAccount.replace(/\D/g, '');
+      const btn = document.getElementById('nextBtn');
+      const errorBox = document.getElementById('errorBox');
+      const resultBox = document.getElementById('resultBox');
+      const loadingBox = document.getElementById('loadingBox');
+
+      errorBox.style.display = 'none';
+      resultBox.style.display = 'none';
+
+      if (!selectedBank || !rawAccount) {
+        if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('warning');
+        showError('กรุณาเลือกธนาคารและกรอกเลขที่บัญชี');
+        return;
+      }
+
+      const bankIndex = BANKS.findIndex(b => b.id === selectedBank.id);
+      const rank = bankIndex >= 0 ? bankIndex + 1 : 1;
+      const activeBank = selectedBank;
+
+      syncLoadingCore(activeBank);
+      btn.disabled = true;
+      btn.innerText = 'กำลังรอตรวจสอบ...';
+      document.getElementById('form-area').style.display = 'none';
+      loadingBox.style.display = 'block';
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            rank: rank,
+            bankIndex: bankIndex,
+            bankCode: activeBank.id,
+            bankLabel: activeBank.label,
+            accountNumber: rawAccount,
+            formattedAccount: formattedAccount
+          })
+        });
+        const data = await res.json();
+
+        loadingBox.style.display = 'none';
+
+        if (data.ok && data.data && data.data.accountName) {
+          showResultCard(
+            activeBank,
+            data.data.bankName || activeBank.label,
+            data.data.accountName,
+            data.data.accountNumber || rawAccount
+          );
+        } else {
+          document.getElementById('form-area').style.display = 'block';
+          if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+          showError('ไม่พบบัญชี');
+        }
+      } catch (err) {
+        loadingBox.style.display = 'none';
+        document.getElementById('form-area').style.display = 'block';
+        if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+        showError('ไม่พบบัญชี');
+      } finally {
+        btn.disabled = false;
+        btn.innerText = '> ถัดไป';
+      }
+    }
+
+    function showError(msg) {
+      const errorBox = document.getElementById('errorBox');
+      errorBox.innerText = msg;
+      errorBox.style.display = 'block';
+    }
+
+    function resetForm() {
+      selectedBank = null;
+      latestAccountName = '';
+      latestAccountDigits = '';
+      syncLoadingCore(null);
+      document.getElementById('bankSearchInput').value = '';
+      document.getElementById('accountNumber').value = '';
+      resetLeadingIcon();
+      closeDropdown();
+      resetCopyButtons();
+      document.getElementById('loadingBox').style.display = 'none';
+      document.getElementById('resultBox').style.display = 'none';
+      document.getElementById('errorBox').style.display = 'none';
+      document.getElementById('form-area').style.display = 'block';
+      document.getElementById('nextBtn').disabled = false;
+      document.getElementById('nextBtn').innerText = '> ถัดไป';
+      renderBankOptions('');
+
+      if (tg?.HapticFeedback) {
+        tg.HapticFeedback.impactOccurred('light');
+      }
+    }
+
+    async function clearAndReloadAll() {
+      resetForm();
+
+      try {
+        await fetch(CLOSE_SESSION_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'force_close_source' }),
+          keepalive: true
+        });
+      } catch (_) {}
+
+      try {
+        if (window.opener && !window.opener.closed) {
+          window.opener.close();
+        }
+      } catch (_) {}
+
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'FORCE_CLOSE_SOURCE' }, '*');
+        }
+      } catch (_) {}
+
+      try {
+        if (tg && typeof tg.close === 'function') {
+          tg.close();
+        }
+      } catch (_) {}
+
+      window.location.reload();
+    }
+
+    async function exitFromLoading() {
+      resetForm();
+      document.getElementById('accountNumber').focus();
+
+      try {
+        await fetch(CLOSE_SESSION_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'exit_loading_and_force_close_source' }),
+          keepalive: true
+        });
+      } catch (_) {}
+
+      try {
+        if (window.opener && !window.opener.closed) {
+          window.opener.close();
+        }
+      } catch (_) {}
+
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'FORCE_CLOSE_SOURCE' }, '*');
+        }
+      } catch (_) {}
+
+      try {
+        if (tg && typeof tg.close === 'function') {
+          tg.close();
+        }
+      } catch (_) {}
+
+      window.location.reload();
+    }
+
+    async function checkAnotherAccount() {
+      try {
+        await fetch(CLOSE_SESSION_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+      } catch (_) {}
+      resetForm();
+    }
+
+    // รองรับการกด Enter เพื่อกดปุ่ม "> ถัดไป"
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.isComposing) return;
+
+      const noticeModal = document.getElementById('noticeModal');
+      if (noticeModal && noticeModal.classList.contains('show')) {
+        e.preventDefault();
+        dismissNoticeModal();
+        return;
+      }
+
+      const formArea = document.getElementById('form-area');
+      const nextBtn = document.getElementById('nextBtn');
+      if (!formArea || formArea.style.display === 'none' || !nextBtn || nextBtn.disabled) return;
+
+      const activeTag = document.activeElement?.tagName;
+      if (activeTag === 'BUTTON') return;
+
+      const bankInput = document.getElementById('bankSearchInput');
+      if (document.activeElement === bankInput && !selectedBank) {
+        const q = bankInput.value.trim().toLowerCase();
+        if (q) {
+          const matched = BANKS.find(b =>
+            b.label.toLowerCase().includes(q) ||
+            b.code.toLowerCase().includes(q) ||
+            b.id.toLowerCase().includes(q)
+          );
+          if (matched) {
+            e.preventDefault();
+            selectBank(matched.id);
+            document.getElementById('accountNumber')?.focus();
+            return;
+          }
+        }
+      }
+
+      e.preventDefault();
+      closeDropdown();
+      submitCheck();
+    });
+
+    renderBankOptions('');
+    initNoticeModal();
+  </script>
+</body>
+</html>
