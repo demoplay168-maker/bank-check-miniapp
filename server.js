@@ -3,7 +3,7 @@ const cors = require('cors');
 const { chromium } = require('playwright');
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 // ซ่อนหน้าต่างบอททำงาน (หากต้องการดูหน้าต่างบอทให้เปลี่ยนเป็น false)
 const HEADLESS_MODE = true;
